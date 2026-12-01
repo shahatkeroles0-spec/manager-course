@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14243a">
+  <title>إدارة مواعيد الكورسات</title>
+  <style>
+    :root{--navy:#14243a;--gold:#c69b4b;--bg:#f4f6f9;--muted:#687589;--line:#e5e9ef}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial,sans-serif;color:#1d2939}
+    header{background:linear-gradient(135deg,#14243a,#263f5d);color:#fff;padding:28px 18px;text-align:center}
+    header h1{margin:0 0 8px;font-size:25px}header p{margin:0;color:#d5deea}
+    main{max-width:1050px;margin:22px auto;padding:0 14px}
+    .panel,.course{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 4px 18px #172b4408}
+    .hidden{display:none!important}.login{max-width:430px;margin:50px auto;text-align:center}
+    input,button,textarea{font:inherit}input,textarea{width:100%;padding:12px;border:1px solid #ccd4df;border-radius:10px;background:#fff;margin:7px 0}
+    button{border:0;border-radius:10px;padding:11px 16px;background:var(--navy);color:#fff;cursor:pointer}
+    button.gold{background:var(--gold);color:#1b2430}button.light{background:#edf1f6;color:var(--navy)}
+    .error{color:#b42318;min-height:24px}.muted{color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+    .course h3{margin:0 0 12px;color:var(--navy)}.stats{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+    .stat{background:#f2f5f8;padding:8px 10px;border-radius:9px;font-size:13px}
+    .bar{height:9px;background:#e9edf2;border-radius:20px;overflow:hidden;margin:10px 0}.bar span{display:block;height:100%;background:var(--gold);width:0}
+    .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+    .section-title{color:var(--navy);margin:4px 0 14px}.session{border-top:1px solid var(--line);padding:10px 0}
+    .topline{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+    @media(max-width:520px){header h1{font-size:21px}.panel,.course{padding:14px}}
+  </style>
+</head>
+<body>
+<header><h1>إدارة مواعيد الكورسات</h1><p>متابعة تنفيذ كورسات إعداد الخدام</p></header>
+<main>
+  <section id="login" class="panel login">
+    <h2>دخول الإدارة</h2>
+    <p class="muted">أدخل كلمة المرور المشتركة للدخول</p>
+    <input id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+    <button id="loginBtn" class="gold" style="width:100%">دخول</button>
+    <p id="loginError" class="error"></p>
+    <p class="muted">نسخة مؤقتة للتجربة: البيانات تُحفظ على هذا الجهاز فقط، ولا تتزامن مع الأجهزة الأخرى.</p>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="panel topline">
+      <div><h2 style="margin:0">لوحة متابعة الكورسات</h2><span class="muted">نسخة تجريبية: البيانات محفوظة على هذا الجهاز فقط</span></div>
+      <button id="logoutBtn" class="light">خروج</button>
+    </div>
+    <div id="courseGrid" class="grid"></div>
+    <section class="panel">
+      <h3 class="section-title">تسجيل حصة منفذة</h3>
+      <form id="sessionForm">
+        <div class="row">
+          <select id="courseSelect" required style="padding:12px;border:1px solid #ccd4df;border-radius:10px"></select>
+          <input id="sessionDate" type="date" required>
+          <input id="sessionCount" type="number" min="1" step="1" value="1" required placeholder="عدد الحصص">
+        </div>
+        <textarea id="sessionNote" rows="2" placeholder="ملاحظات (اختياري)"></textarea>
+        <button class="gold" type="submit">حفظ الحصة</button>
+        <span id="saveMessage" class="muted"></span>
+      </form>
+    </section>
+    <section class="panel">
+      <h3 class="section-title">سجل التنفيذ</h3>
+      <div id="sessionList"><p class="muted">لا توجد حصص مسجلة حتى الآن.</p></div>
+    </section>
+  </section>
+</main>
+<script>
+// Temporary demo login. This password is visible in the page source and is NOT secure.
+const TEMP_PASSWORD = "Course2027";
+const courses = [
+  ["bible","كتاب مقدس"],["dogma","عقيدة"],["rite","طقس"],["coptic","قبطي"],
+  ["church-history","تاريخ كنيسة"],["comparative-theology","لاهوت مقارن"],["patrology","باترولوجي"]
+];
+let courseData = JSON.parse(localStorage.getItem("managerCourseTargets") || "{}");
+let sessions = JSON.parse(localStorage.getItem("managerCourseSessions") || "[]");
+const $ = id => document.getElementById(id);
+$("sessionDate").value = new Date().toISOString().slice(0,10);
+courses.forEach(([id,name]) => { const opt=document.createElement("option"); opt.value=id; opt.textContent=name; $("courseSelect").append(opt); });
+function saveLocal(){ localStorage.setItem("managerCourseTargets",JSON.stringify(courseData)); localStorage.setItem("managerCourseSessions",JSON.stringify(sessions)); }
+function enter(){
+  if($("password").value !== TEMP_PASSWORD){ $("loginError").textContent="كلمة المرور غير صحيحة."; return; }
+  sessionStorage.setItem("managerCourseLoggedIn","yes"); $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("password").value=""; renderCourses(); renderSessions();
+}
+$("loginBtn").addEventListener("click",enter);
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")enter();});
+$("logoutBtn").addEventListener("click",()=>{sessionStorage.removeItem("managerCourseLoggedIn");$("app").classList.add("hidden");$("login").classList.remove("hidden");});
+if(sessionStorage.getItem("managerCourseLoggedIn")==="yes"){ $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }
+function renderCourses(){
+  $("courseGrid").innerHTML="";
+  courses.forEach(([id,name])=>{
+    const target=Number(courseData[id]?.target||0);
+    const done=sessions.filter(s=>s.courseId===id).reduce((n,s)=>n+Number(s.count||0),0);
+    const remaining=Math.max(0,target-done), pct=target?Math.min(100,Math.round(done/target*100)):0;
+    const card=document.createElement("article");card.className="course";
+    card.innerHTML=`<h3>${name}</h3><label class="muted">عدد الحصص المستهدف</label><div class="row"><input type="number" min="0" step="1" value="${target}" aria-label="العدد المستهدف"><button class="light">حفظ الهدف</button></div><div class="stats"><span class="stat">المنفذ: ${done}</span><span class="stat">المتبقي: ${remaining}</span><span class="stat">الإنجاز: ${pct}%</span></div><div class="bar"><span style="width:${pct}%"></span></div>`;
+    const input=card.querySelector("input"),btn=card.querySelector("button");
+    btn.addEventListener("click",()=>{courseData[id]={target:Math.max(0,Math.floor(Number(input.value)||0))};saveLocal();renderCourses();});
+    $("courseGrid").append(card);
+  });
+}
+function renderSessions(){
+  const names=Object.fromEntries(courses);$("sessionList").innerHTML="";
+  if(!sessions.length){$("sessionList").innerHTML='<p class="muted">لا توجد حصص مسجلة حتى الآن.</p>';return;}
+  sessions.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).forEach(s=>{
+    const item=document.createElement("div");item.className="session";
+    const title=document.createElement("strong");title.textContent=names[s.courseId]||s.courseId;
+    const details=document.createElement("div");details.className="muted";details.textContent=`${s.date||""} • عدد الحصص: ${s.count||0}${s.note?" • "+s.note:""}`;
+    const del=document.createElement("button");del.className="light";del.textContent="حذف";
+    del.addEventListener("click",()=>{if(confirm("هل تريد حذف هذا السجل؟")){sessions=sessions.filter(x=>x.id!==s.id);saveLocal();renderSessions();renderCourses();}});
+    item.append(title,details,del);$("sessionList").append(item);
+  });
+}
+$("sessionForm").addEventListener("submit",e=>{
+  e.preventDefault();$("saveMessage").textContent="";
+  sessions.push({id:Date.now().toString()+Math.random().toString(16).slice(2),courseId:$("courseSelect").value,date:$("sessionDate").value,count:Math.max(1,Math.floor(Number($("sessionCount").value)||1)),note:$("sessionNote").value.trim()});
+  saveLocal();$("sessionNote").value="";$("saveMessage").textContent="تم الحفظ على هذا الجهاز.";renderSessions();renderCourses();
+});
+if(sessionStorage.getItem("managerCourseLoggedIn")==="yes"){renderCourses();renderSessions();}
+</script>
+</body>
+</html>
